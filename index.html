@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Image Compressor — local, in your browser</title>
+<meta name="description" content="Free image compressor that runs entirely in your browser. Compress JPG, PNG and WEBP files locally — nothing is uploaded — and keep the original filename with a -compress tag added.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#EEEFE9;
+    --surface:#FFFFFF;
+    --ink:#1C1E1B;
+    --ink-dim:#6B6F66;
+    --line:#D8D9D0;
+    --before:#C1622B;
+    --before-soft:#F3DDCB;
+    --after:#2F7A5C;
+    --after-soft:#D9EAE1;
+    --radius:2px;
+  }
+
+  *{ box-sizing:border-box; }
+
+  html,body{
+    margin:0;
+    padding:0;
+    background:var(--bg);
+    color:var(--ink);
+    font-family:'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+
+  body{
+    min-height:100vh;
+    padding:56px 20px 80px;
+  }
+
+  .wrap{
+    max-width:720px;
+    margin:0 auto;
+  }
+
+  /* ---------- header ---------- */
+
+  .eyebrow{
+    font-size:12px;
+    letter-spacing:.16em;
+    text-transform:uppercase;
+    color:var(--ink-dim);
+    margin:0 0 14px;
+    display:flex;
+    align-items:center;
+    gap:10px;
+  }
+
+  .eyebrow .mark{
+    width:14px;
+    height:14px;
+    border:2px solid var(--ink-dim);
+    border-right:none;
+    border-bottom:none;
+    display:inline-block;
+    transform:rotate(0deg);
+  }
+
+  h1{
+    font-family:'Space Grotesk', ui-sans-serif, system-ui, sans-serif;
+    font-weight:600;
+    font-size:clamp(28px, 4.4vw, 40px);
+    line-height:1.12;
+    letter-spacing:-0.01em;
+    margin:0 0 16px;
+  }
+
+  .sub{
+    font-size:14px;
+    line-height:1.6;
+    color:var(--ink-dim);
+    max-width:46ch;
+    margin:0 0 40px;
+  }
+
+  /* ---------- dropzone ---------- */
+
+  .dropzone{
+    position:relative;
+    border:1px solid var(--line);
+    background:var(--surface);
+    padding:56px 20px;
+    text-align:center;
+    cursor:pointer;
+    outline-offset:4px;
+  }
+
+  .dropzone.dropzone-active{
+    background:var(--after-soft);
+    border-color:var(--after);
+  }
+
+  .corner{
+    position:absolute;
+    width:18px;
+    height:18px;
+  }
+  .corner-tl{ top:12px; left:12px; border-top:2px solid var(--ink); border-left:2px solid var(--ink); }
+  .corner-tr{ top:12px; right:12px; border-top:2px solid var(--ink); border-right:2px solid var(--ink); }
+  .corner-bl{ bottom:12px; left:12px; border-bottom:2px solid var(--ink); border-left:2px solid var(--ink); }
+  .corner-br{ bottom:12px; right:12px; border-bottom:2px solid var(--ink); border-right:2px solid var(--ink); }
+
+  .dropzone-icon{
+    width:34px;
+    height:34px;
+    margin:0 auto 18px;
+    color:var(--ink-dim);
+  }
+
+  .dropzone-title{
+    font-family:'Space Grotesk', ui-sans-serif, system-ui, sans-serif;
+    font-weight:600;
+    font-size:18px;
+    margin:0 0 8px;
+  }
+
+  .dropzone-sub{
+    font-size:12.5px;
+    color:var(--ink-dim);
+    margin:0;
+  }
+
+  /* ---------- controls ---------- */
+
+  .controls{
+    display:flex;
+    flex-wrap:wrap;
+    align-items:center;
+    gap:24px;
+    margin:28px 0 8px;
+    padding:18px 20px;
+    background:var(--surface);
+    border:1px solid var(--line);
+  }
+
+  .control-quality{
+    display:flex;
+    align-items:center;
+    gap:14px;
+    flex:1 1 240px;
+  }
+
+  .control-quality label{
+    font-size:11px;
+    letter-spacing:.12em;
+    color:var(--ink-dim);
+    white-space:nowrap;
+  }
+
+  input[type="range"]{
+    flex:1;
+    accent-color:var(--ink);
+    height:2px;
+  }
+
+  .quality-value{
+    font-size:15px;
+    font-weight:600;
+    min-width:44px;
+    text-align:right;
+  }
+
+  .control-toggle{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    font-size:12.5px;
+    color:var(--ink-dim);
+    cursor:pointer;
+  }
+
+  .control-toggle input{
+    accent-color:var(--ink);
+    width:14px;
+    height:14px;
+  }
+
+  /* ---------- list ---------- */
+
+  .list{
+    margin-top:2px;
+  }
+
+  .empty-state{
+    font-size:13px;
+    color:var(--ink-dim);
+    text-align:center;
+    padding:28px 20px;
+    border:1px dashed var(--line);
+    border-top:none;
+  }
+
+  .row{
+    background:var(--surface);
+    border:1px solid var(--line);
+    border-top:none;
+    padding:14px 20px 16px;
+  }
+
+  .row-main{
+    display:flex;
+    align-items:center;
+    gap:14px;
+    flex-wrap:wrap;
+  }
+
+  .row-name{
+    font-size:13px;
+    font-weight:500;
+    max-width:220px;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+  }
+
+  .row-sizes{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    font-size:12.5px;
+    color:var(--ink-dim);
+    margin-left:auto;
+  }
+
+  .size-before{ color:var(--before); }
+  .size-after{ color:var(--after); font-weight:600; }
+  .row-arrow{ color:var(--ink-dim); }
+
+  .row-badge{
+    font-size:11px;
+    font-weight:600;
+    padding:3px 8px;
+    border:1px solid var(--after);
+    color:var(--after);
+  }
+  .row-badge.badge-neutral{
+    border-color:var(--line);
+    color:var(--ink-dim);
+  }
+
+  .row-download{
+    width:28px;
+    height:28px;
+    border:1px solid var(--ink);
+    background:var(--surface);
+    color:var(--ink);
+    cursor:pointer;
+    font-size:14px;
+    line-height:1;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:0;
+  }
+  .row-download:hover:not(:disabled){ background:var(--ink); color:var(--surface); }
+  .row-download:disabled{ opacity:.35; cursor:default; }
+
+  .row.row-error .size-after{ color:var(--before); }
+
+  .bar{
+    margin-top:10px;
+    height:4px;
+    background:var(--before-soft);
+    overflow:hidden;
+  }
+  .bar-fill{
+    height:100%;
+    background:var(--after);
+    width:100%;
+    transition:width .25s ease;
+  }
+
+  /* ---------- actions ---------- */
+
+  .actions{
+    display:flex;
+    justify-content:flex-end;
+    gap:10px;
+    margin-top:16px;
+  }
+
+  button.action-btn{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:12.5px;
+    font-weight:500;
+    letter-spacing:.03em;
+    padding:10px 18px;
+    border:1px solid var(--ink);
+    background:var(--surface);
+    color:var(--ink);
+    cursor:pointer;
+  }
+  button.action-btn:hover:not(:disabled){ background:var(--ink); color:var(--surface); }
+  button.action-btn:disabled{ opacity:.35; cursor:default; }
+  button.action-btn.primary{ background:var(--ink); color:var(--surface); }
+  button.action-btn.primary:hover:not(:disabled){ background:var(--ink); opacity:.85; }
+  button.action-btn.primary:disabled{ background:var(--ink); opacity:.25; }
+
+  footer{
+    margin-top:56px;
+    font-size:11.5px;
+    color:var(--ink-dim);
+    text-align:center;
+  }
+
+  :focus-visible{
+    outline:2px solid var(--ink);
+    outline-offset:2px;
+  }
+
+  @media (max-width:480px){
+    body{ padding:36px 14px 60px; }
+    .row-sizes{ margin-left:0; }
+    .row-name{ max-width:100%; }
+    .controls{ gap:18px; }
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    *{ transition:none !important; animation:none !important; }
+  }
+</style>
+</head>
+<body>
+  <div class="wrap">
+
+    <p class="eyebrow"><span class="mark"></span>Local image compression</p>
+    <h1>Shrink your images without leaving the browser.</h1>
+    <p class="sub">Drop in JPG, PNG or WEBP files. Everything is resized and re-encoded on your device — nothing is uploaded, nothing is stored anywhere. Downloads keep the original filename with a <code>-compress</code> tag added.</p>
+
+    <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Choose images to compress">
+      <span class="corner corner-tl"></span>
+      <span class="corner corner-tr"></span>
+      <span class="corner corner-bl"></span>
+      <span class="corner corner-br"></span>
+      <svg class="dropzone-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4">
+        <rect x="3" y="5" width="18" height="14" rx="1"></rect>
+        <circle cx="9" cy="11" r="2.2"></circle>
+        <path d="M21 16l-5.5-5-4 4-2-2L3 18"></path>
+      </svg>
+      <p class="dropzone-title">Drop images here</p>
+      <p class="dropzone-sub">or click to choose · JPG, PNG, WEBP</p>
+      <input type="file" id="fileInput" accept="image/jpeg,image/png,image/webp" multiple hidden>
+    </div>
+
+    <div class="controls">
+      <div class="control-quality">
+        <label for="quality">Quality</label>
+        <input type="range" id="quality" min="10" max="100" value="80" step="1">
+        <span class="quality-value" id="qualityValue">80%</span>
+      </div>
+      <label class="control-toggle">
+        <input type="checkbox" id="pngToJpeg">
+        Convert PNG → JPEG for smaller files (drops transparency)
+      </label>
+    </div>
+
+    <div class="list" id="list"></div>
+    <p class="empty-state" id="emptyState">No images yet — drop a few above to see the size drop.</p>
+
+    <div class="actions">
+      <button class="action-btn" id="clearAll" disabled>Clear all</button>
+      <button class="action-btn primary" id="downloadAll" disabled>Download all</button>
+    </div>
+
+    <footer>Runs entirely client-side · no uploads, no analytics, no tracking</footer>
+  </div>
+
+<script>
+(function(){
+  "use strict";
+
+  const dropzone = document.getElementById('dropzone');
+  const fileInput = document.getElementById('fileInput');
+  const list = document.getElementById('list');
+  const emptyState = document.getElementById('emptyState');
+  const qualityInput = document.getElementById('quality');
+  const qualityValue = document.getElementById('qualityValue');
+  const pngToggle = document.getElementById('pngToJpeg');
+  const downloadAllBtn = document.getElementById('downloadAll');
+  const clearAllBtn = document.getElementById('clearAll');
+
+  const SUPPORTED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+
+  let items = [];
+  let uid = 0;
+  let debounceTimer = null;
+
+  function formatBytes(bytes){
+    if(bytes < 1024) return bytes + ' B';
+    if(bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+    return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+  }
+
+  function splitName(filename){
+    const dot = filename.lastIndexOf('.');
+    if(dot <= 0) return { base: filename, ext: '' };
+    return { base: filename.slice(0, dot), ext: filename.slice(dot + 1) };
+  }
+
+  function buildCompressedName(originalName, forcedExt){
+    const { base, ext } = splitName(originalName);
+    const finalExt = forcedExt || ext || 'jpg';
+    return base + '-compress.' + finalExt;
+  }
+
+  function escapeHtml(s){
+    return s.replace(/[&<>"']/g, function(c){
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function addFiles(fileList){
+    const files = Array.from(fileList).filter(function(f){ return SUPPORTED_TYPES.indexOf(f.type) !== -1; });
+    if(files.length === 0) return;
+    emptyState.hidden = true;
+    files.forEach(function(file){
+      const item = {
+        id: 'img' + (uid++),
+        file: file,
+        name: file.name,
+        originalSize: file.size,
+        status: 'processing',
+        compressedBlob: null,
+        compressedSize: 0,
+        compressedName: '',
+        url: null,
+        rowEl: null
+      };
+      items.push(item);
+      renderRow(item);
+      compressItem(item);
+    });
+    updateGlobalButtons();
+  }
+
+  function renderRow(item){
+    const row = document.createElement('div');
+    row.className = 'row';
+    row.id = 'row-' + item.id;
+    row.innerHTML =
+      '<div class="row-main">' +
+        '<span class="row-name" title="' + escapeHtml(item.name) + '">' + escapeHtml(item.name) + '</span>' +
+        '<span class="row-sizes">' +
+          '<span class="size-before">' + formatBytes(item.originalSize) + '</span>' +
+          '<span class="row-arrow">&rarr;</span>' +
+          '<span class="size-after" data-role="after">compressing…</span>' +
+        '</span>' +
+        '<span class="row-badge badge-neutral" data-role="badge">&mdash;</span>' +
+        '<button class="row-download" data-role="download" disabled aria-label="Download compressed ' + escapeHtml(item.name) + '">&darr;</button>' +
+      '</div>' +
+      '<div class="bar"><div class="bar-fill" data-role="fill" style="width:100%"></div></div>';
+    list.appendChild(row);
+    item.rowEl = row;
+    row.querySelector('[data-role="download"]').addEventListener('click', function(){ downloadItem(item); });
+  }
+
+  function compressItem(item){
+    const reader = new FileReader();
+    reader.onload = function(e){
+      const img = new Image();
+      img.onload = function(){
+        const quality = Number(qualityInput.value) / 100;
+        const isPng = item.file.type === 'image/png';
+        const convertPng = isPng && pngToggle.checked;
+        const outMime = convertPng ? 'image/jpeg' : item.file.type;
+
+        const canvas = document.createElement('canvas');
+        canvas.width = img.naturalWidth;
+        canvas.height = img.naturalHeight;
+        const ctx = canvas.getContext('2d');
+
+        if(convertPng){
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+        }
+        ctx.drawImage(img, 0, 0);
+
+        canvas.toBlob(function(blob){
+          if(!blob){ markError(item); return; }
+          if(item.url) URL.revokeObjectURL(item.url);
+          item.compressedBlob = blob;
+          item.compressedSize = blob.size;
+          item.compressedName = buildCompressedName(item.name, convertPng ? 'jpg' : null);
+          item.url = URL.createObjectURL(blob);
+          item.status = 'done';
+          updateRow(item);
+          updateGlobalButtons();
+        }, outMime, outMime === 'image/png' ? undefined : quality);
+      };
+      img.onerror = function(){ markError(item); };
+      img.src = e.target.result;
+    };
+    reader.onerror = function(){ markError(item); };
+    reader.readAsDataURL(item.file);
+  }
+
+  function markError(item){
+    item.status = 'error';
+    const row = item.rowEl;
+    if(!row) return;
+    row.classList.add('row-error');
+    row.querySelector('[data-role="after"]').textContent = 'could not read file';
+  }
+
+  function updateRow(item){
+    const row = item.rowEl;
+    if(!row) return;
+    row.querySelector('[data-role="after"]').textContent = formatBytes(item.compressedSize);
+
+    const pct = Math.round((1 - item.compressedSize / item.originalSize) * 100);
+    const badge = row.querySelector('[data-role="badge"]');
+    if(pct > 0){
+      badge.textContent = '-' + pct + '%';
+      badge.classList.remove('badge-neutral');
+    } else {
+      badge.textContent = 'no gain';
+      badge.classList.add('badge-neutral');
+    }
+
+    const fill = row.querySelector('[data-role="fill"]');
+    const ratio = Math.min(100, Math.max(2, (item.compressedSize / item.originalSize) * 100));
+    fill.style.width = ratio + '%';
+
+    row.querySelector('[data-role="download"]').disabled = false;
+  }
+
+  function recompressAll(){
+    items.forEach(function(item){
+      if(item.status !== 'error'){
+        item.status = 'processing';
+        compressItem(item);
+      }
+    });
+  }
+
+  qualityInput.addEventListener('input', function(){
+    qualityValue.textContent = qualityInput.value + '%';
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(recompressAll, 200);
+  });
+
+  pngToggle.addEventListener('change', recompressAll);
+
+  function downloadItem(item){
+    if(!item.url) return;
+    const a = document.createElement('a');
+    a.href = item.url;
+    a.download = item.compressedName;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  }
+
+  function downloadAll(){
+    const ready = items.filter(function(i){ return i.status === 'done'; });
+    ready.forEach(function(item, idx){
+      setTimeout(function(){ downloadItem(item); }, idx * 150);
+    });
+  }
+
+  function clearAll(){
+    items.forEach(function(item){ if(item.url) URL.revokeObjectURL(item.url); });
+    items = [];
+    list.innerHTML = '';
+    emptyState.hidden = false;
+    updateGlobalButtons();
+  }
+
+  function updateGlobalButtons(){
+    const hasItems = items.length > 0;
+    const hasDone = items.some(function(i){ return i.status === 'done'; });
+    clearAllBtn.disabled = !hasItems;
+    downloadAllBtn.disabled = !hasDone;
+  }
+
+  dropzone.addEventListener('click', function(){ fileInput.click(); });
+  dropzone.addEventListener('keydown', function(e){
+    if(e.key === 'Enter' || e.key === ' '){
+      e.preventDefault();
+      fileInput.click();
+    }
+  });
+  ['dragenter', 'dragover'].forEach(function(evt){
+    dropzone.addEventListener(evt, function(e){
+      e.preventDefault();
+      dropzone.classList.add('dropzone-active');
+    });
+  });
+  ['dragleave', 'drop'].forEach(function(evt){
+    dropzone.addEventListener(evt, function(e){
+      e.preventDefault();
+      dropzone.classList.remove('dropzone-active');
+    });
+  });
+  dropzone.addEventListener('drop', function(e){
+    if(e.dataTransfer && e.dataTransfer.files) addFiles(e.dataTransfer.files);
+  });
+
+  fileInput.addEventListener('change', function(){
+    addFiles(fileInput.files);
+    fileInput.value = '';
+  });
+
+  downloadAllBtn.addEventListener('click', downloadAll);
+  clearAllBtn.addEventListener('click', clearAll);
+})();
+</script>
+</body>
+</html>
